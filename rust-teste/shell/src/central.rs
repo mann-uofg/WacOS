@@ -2856,11 +2856,18 @@ unsafe fn paint_tahoe_on(dc: &ID2D1DeviceContext, k: f32, w_: f32, fade: f32, pi
         hit(HitId::Play, rf(mcx - 18.0, my - 18.0, mcx + 18.0, my + 18.0), -1);
         hit(HitId::Next, rf(mcx + 20.0, my - 18.0, mcx + 54.0, my + 18.0), -1);
     };
-    let draw_track = |tr_: RectF, kx: f32| {
+    // issues #643 e #650: o preenchimento vai até v no trilho inteiro, não até o centro do botão (que guarda KN_W/2 em
+    // cada ponta). No Golden Gate o botão some sem o ponteiro em cima: a 100% sobrava um rabo escuro e a 0% um toco
+    // branco, e a lente mostrava o trilho meio vazio no máximo. Onde o botão fica visível ele cobre a ponta, como antes.
+    // O pincel termina branco: quem chama desenha o botão com ele
+    let draw_track = |tr_: RectF, v: f32| {
         br.SetColor(&track_color());
         dc.FillRoundedRectangle(&comum::rr(tr_, 2.5, 2.5), &br);
         br.SetColor(&col(1.0, 1.0, 1.0, 1.0));
-        dc.FillRoundedRectangle(&comum::rr(rf(tr_.left, tr_.top, kx.max(tr_.left + 5.0), tr_.bottom), 2.5, 2.5), &br);
+        let fim = tr_.left + v.clamp(0.0, 1.0) * (tr_.right - tr_.left);
+        if fim > tr_.left + 0.5 {
+            dc.FillRoundedRectangle(&comum::rr(rf(tr_.left, tr_.top, fim, tr_.bottom), 2.5, 2.5), &br);
+        }
     };
     // Tela e Som: blocos largos com trilho fino e ícone nas duas pontas
     #[allow(clippy::too_many_arguments)]
@@ -2873,7 +2880,7 @@ unsafe fn paint_tahoe_on(dc: &ID2D1DeviceContext, k: f32, w_: f32, fade: f32, pi
         sym(dc, &br, sr, fr, rf(right - 16.0, cy - 8.0, right, cy + 8.0), white);
         let tr_ = rf(r.left + 36.0, cy - 2.5, right - 26.0, cy + 2.5);
         let kx = tr_.left + KN_W / 2.0 + v.clamp(0.0, 1.0) * (tr_.right - tr_.left - KN_W);
-        draw_track(tr_, kx);
+        draw_track(tr_, v);
         let ki = if track == HitId::Bright { 0 } else { 1 };
         let cs = c();
         // macOS 27: o botão aparece com o ponteiro em cima (fade) e arrastando vira lente (issue #20)
@@ -2905,7 +2912,7 @@ unsafe fn paint_tahoe_on(dc: &ID2D1DeviceContext, k: f32, w_: f32, fade: f32, pi
                     let mut old = Matrix3x2::default();
                     dc.GetTransform(&mut old);
                     dc.SetTransform(&mat::mul(&mat::scale(1.18, 1.9, kx, cy), &old)); // refração: o trilho ampliado
-                    draw_track(tr_, kx);
+                    draw_track(tr_, v);
                     dc.SetTransform(&old);
                     vidro::borda(&rt, kr, krad, 1.0, dark, 1.2, true, 1.0, -1.0, -1.0);
                     dc.PopLayer();
@@ -2990,7 +2997,7 @@ unsafe fn paint_tahoe_on(dc: &ID2D1DeviceContext, k: f32, w_: f32, fade: f32, pi
             sym(dc, &br, sr, fr, rf(r_ - 16.0, cy - 8.0, r_, cy + 8.0), white);
             let tr_ = rf(l_ + 24.0, cy - 2.5, r_ - 26.0, cy + 2.5);
             let kx = tr_.left + KN_W / 2.0 + v.clamp(0.0, 1.0) * (tr_.right - tr_.left - KN_W);
-            draw_track(tr_, kx);
+            draw_track(tr_, v);
             dc.FillRoundedRectangle(&comum::rr(rf(kx - KN_W / 2.0, cy - KN_H / 2.0, kx + KN_W / 2.0, cy + KN_H / 2.0), KN_H / 2.0, KN_H / 2.0), &br);
             hit(track, rf(tr_.left - 2.0, cy - 14.0, tr_.right + 2.0, cy + 14.0), -1);
             *y += 30.0;
@@ -3054,7 +3061,7 @@ unsafe fn paint_tahoe_on(dc: &ID2D1DeviceContext, k: f32, w_: f32, fade: f32, pi
                         sym(dc, &br, "sun.max", 0xE706, rf(r_ - 16.0, cy - 8.0, r_, cy + 8.0), white);
                         let tr_ = rf(l_ + 24.0, cy - 2.5, r_ - 26.0, cy + 2.5);
                         let kx = tr_.left + KN_W / 2.0 + m.v.clamp(0.0, 1.0) * (tr_.right - tr_.left - KN_W);
-                        draw_track(tr_, kx);
+                        draw_track(tr_, m.v);
                         dc.FillRoundedRectangle(&comum::rr(rf(kx - KN_W / 2.0, cy - KN_H / 2.0, kx + KN_W / 2.0, cy + KN_H / 2.0), KN_H / 2.0, KN_H / 2.0), &br);
                         hit(HitId::BrightMon, rf(tr_.left - 2.0, cy - 14.0, tr_.right + 2.0, cy + 14.0), i as i32);
                         y += 30.0;
